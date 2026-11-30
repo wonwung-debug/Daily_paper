@@ -1,101 +1,268 @@
 (() => {
-const $=id=>document.getElementById(id),KEY="daily-register-v3";
-const today=new Date(),pad=n=>String(n).padStart(2,"0"),dateKey=d=>`${d.getFullYear()}-${pad(d.getMonth()+1)}-${pad(d.getDate())}`;
-const state={date:dateKey(today),top:"DAILY REGISTER",bottom:"HAVE A GOOD DAY.",calendar:false,entries:{}};
-const currentDate=()=>{const [y,m,d]=state.date.split("-").map(Number);return new Date(y,m-1,d)};
-const items=()=>state.entries[state.date]||[];
-const persist=()=>localStorage.setItem(KEY,JSON.stringify(state));
-const setItems=a=>{state.entries[state.date]=a;persist();render()};
-function renderCalendar(){
- const d=currentDate(),y=d.getFullYear(),m=d.getMonth(),first=new Date(y,m,1).getDay(),last=new Date(y,m+1,0).getDate();
- $("monthName").textContent=d.toLocaleString("en-US",{month:"long"}).toUpperCase();$("monthYear").textContent=y;
- const g=$("calendarGrid");g.innerHTML="";
- ["S","M","T","W","T","F","S"].forEach(v=>{const s=document.createElement("span");s.className="weekday";s.textContent=v;g.append(s)});
- for(let i=0;i<first;i++){const s=document.createElement("span");s.className="blank";s.textContent="0";g.append(s)}
- for(let n=1;n<=last;n++){const s=document.createElement("span");s.textContent=n;if(n===d.getDate())s.className="chosen";g.append(s)}
- $("calendarSection").hidden=!state.calendar;
-}
-function renderItems(){
- const a=items(),list=$("entryList"),out=$("receiptEntries");list.innerHTML="";out.innerHTML="";
- $("taskCount").textContent=`${pad(a.length)} ITEMS`;
- if(!a.length){const li=document.createElement("li");li.className="empty-entry";li.textContent="아직 등록된 할 일이 없습니다.";list.append(li);const p=document.createElement("div");p.className="empty-entry";p.textContent="— NO TASKS —";out.append(p)}
- a.forEach((item,i)=>{
-  const li=document.createElement("li");li.className=`entry${item.done?" done":""}`;
-  const cb=document.createElement("input");cb.type="checkbox";cb.checked=!!item.done;cb.setAttribute("aria-label","완료 표시");cb.addEventListener("change",()=>{const n=items().slice();n[i].done=cb.checked;setItems(n)});
-  const time=document.createElement("span");time.className=`entry-time${item.time?"":" empty"}`;time.textContent=item.time||"--:--";
-  const name=document.createElement("span");name.className="entry-name";name.textContent=item.text;
-  const mode=document.createElement("span");mode.className="entry-mode";mode.textContent=item.mode==="number"?"NUMBER":"CHECK";
-  const del=document.createElement("button");del.type="button";del.textContent="×";del.setAttribute("aria-label","삭제");del.addEventListener("click",()=>setItems(items().filter((_,j)=>j!==i)));
-  li.append(cb,time,name,mode,del);list.append(li);
+  const $ = (id) => document.getElementById(id);
+  const STORAGE_KEY = "daily-paper-v1";
+  const today = new Date();
+  const dateKey = (d) => `${d.getFullYear()}-${String(d.getMonth()+1).padStart(2,"0")}-${String(d.getDate()).padStart(2,"0")}`;
+  const state = {
+    selectedDate: dateKey(today),
+    topPhrase: "DAILY DIARY",
+    bottomPhrase: "MAKE TODAY COUNT",
+    tasksByDate: {}
+  };
+  let viewYear = today.getFullYear();
+  let viewMonth = today.getMonth();
 
-  const row=document.createElement("div");row.className=`receipt-entry${item.done?" done":""}`;
-  const copy=document.createElement("div");copy.className="task-copy";
-  if(item.time){const t=document.createElement("span");t.className="task-time";t.textContent=item.time;copy.append(t)}
-  const txt=document.createElement("span");txt.textContent=item.text;copy.append(txt);
-  const mark=document.createElement("span");mark.className="task-mark";mark.textContent=item.mode==="number"?pad(i+1):(item.done?"☑":"□");
-  row.append(copy,mark);out.append(row);
- });
- const done=a.filter(x=>x.done).length;
- $("totalItems").textContent=pad(a.length);$("completedItems").textContent=pad(done);
-}
-function render(){
- const d=currentDate();
- $("viewTop").textContent=state.top.toUpperCase();$("viewBottom").textContent=state.bottom.toUpperCase();
- $("receiptId").textContent=`NO. ${state.date}`;
- $("dateLabel").textContent=`${d.getFullYear()}.${pad(d.getMonth()+1)}.${pad(d.getDate())} ${d.toLocaleDateString("en-US",{weekday:"short"}).toUpperCase()}`;
- $("topPhrase").value=state.top;$("bottomPhrase").value=state.bottom;$("showCalendar").checked=state.calendar;
- renderCalendar();renderItems();
-}
-$("taskForm").addEventListener("submit",e=>{
- e.preventDefault();const text=$("taskText").value.trim();if(!text)return;
- const a=items().slice();a.push({time:$("taskTime").value,text,mode:$("taskMode").value,done:false});
- a.sort((x,y)=>{if(x.time&&!y.time)return -1;if(!x.time&&y.time)return 1;if(!x.time&&!y.time)return 0;return x.time.localeCompare(y.time)});
- $("taskText").value="";$("taskTime").value="";setItems(a);$("taskText").focus();
-});
-$("topPhrase").addEventListener("input",e=>{state.top=e.target.value;persist();$("viewTop").textContent=state.top.toUpperCase()});
-$("bottomPhrase").addEventListener("input",e=>{state.bottom=e.target.value;persist();$("viewBottom").textContent=state.bottom.toUpperCase()});
-$("showCalendar").addEventListener("change",e=>{state.calendar=e.target.checked;persist();renderCalendar()});
-function shiftDay(delta){const d=currentDate();d.setDate(d.getDate()+delta);state.date=dateKey(d);render()}
-$("prevDay").addEventListener("click",()=>shiftDay(-1));$("nextDay").addEventListener("click",()=>shiftDay(1));
-$("clearDay").addEventListener("click",()=>{if(confirm("이 날짜의 할 일을 모두 삭제할까요?"))setItems([])});
+  function load() {
+    try {
+      const saved = JSON.parse(localStorage.getItem(STORAGE_KEY) || "null");
+      if (saved) {
+        state.topPhrase = saved.topPhrase ?? state.topPhrase;
+        state.bottomPhrase = saved.bottomPhrase ?? state.bottomPhrase;
+        state.tasksByDate = saved.tasksByDate ?? {};
+      }
+    } catch (_) {}
+    $("topPhrase").value = state.topPhrase;
+    $("bottomPhrase").value = state.bottomPhrase;
+  }
+  function persist() {
+    localStorage.setItem(STORAGE_KEY, JSON.stringify({
+      topPhrase: state.topPhrase,
+      bottomPhrase: state.bottomPhrase,
+      tasksByDate: state.tasksByDate
+    }));
+  }
+  function tasks() { return state.tasksByDate[state.selectedDate] || []; }
+  function setTasks(list) { state.tasksByDate[state.selectedDate] = list; persist(); render(); }
+  function selectedDateObj() {
+    const [y,m,d] = state.selectedDate.split("-").map(Number);
+    return new Date(y,m-1,d);
+  }
+  function pad(n) { return String(n).padStart(2,"0"); }
+  function safeText(text) { return String(text).replace(/[&<>"']/g, c => ({"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;","'":"&#39;"}[c])); }
 
-function buildCanvas(width,wallpaper){
- const d=currentDate(),a=items(),scale=width/384,padX=Math.round(28*scale),rw=wallpaper?Math.min(width-100,width*.78):width,rx=(width-rw)/2;
- const inner=rw-padX*2,linesFor=t=>{const max=Math.max(8,Math.floor(inner/(5.7*scale)));const words=t.split(/\s+/),lines=[];let line="";words.forEach(w=>{const v=line?line+" "+w:w;if(v.length>max&&line){lines.push(line);line=w}else line=v});if(line)lines.push(line);return lines};
- const rowHeights=a.map(x=>Math.max(1,linesFor(x.text).length)*14*scale+16*scale);
- const calHeight=state.calendar?(64+Math.ceil((new Date(d.getFullYear(),d.getMonth(),1).getDay()+new Date(d.getFullYear(),d.getMonth()+1,0).getDate())/7)*15)*scale:0;
- const receiptHeight=(340+calHeight+rowHeights.reduce((s,v)=>s+v,0))*scale;
- const height=wallpaper?1920:Math.ceil(receiptHeight+30*scale),canvas=document.createElement("canvas");canvas.width=wallpaper?1080:384;canvas.height=height;
- const c=canvas.getContext("2d");c.fillStyle=wallpaper?"#e9e4d8":"#fff";c.fillRect(0,0,canvas.width,height);
- const top=wallpaper?Math.max(65,(height-receiptHeight)/2):0;c.fillStyle="#faf7ef";c.fillRect(rx,top,rw,receiptHeight);
- const x=rx+padX,ww=rw-padX*2,cx=canvas.width/2;let y=top+34*scale;
- const font=(s,w=400)=>`${w} ${Math.max(7,Math.round(s*scale))}px "Courier New", monospace`;
- function centered(t,s=9,w=400,col="#292820"){c.font=font(s,w);c.fillStyle=col;c.textAlign="center";c.fillText(t,cx,y)}
- function rule(ch="-"){c.font=font(9);c.fillStyle="#625e55";c.textAlign="center";c.fillText(ch.repeat(Math.floor(ww/(5.4*scale))),cx,y)}
- function pair(l,r){c.font=font(9);c.fillStyle="#292820";c.textAlign="left";c.fillText(l,x,y);c.textAlign="right";c.fillText(r,x+ww,y)}
- centered(state.top.toUpperCase(),13,600);y+=23*scale;centered(`NO. ${state.date}`,9);y+=26*scale;rule("=");y+=24*scale;
- pair("DATE",`${d.getFullYear()}.${pad(d.getMonth()+1)}.${pad(d.getDate())} ${d.toLocaleDateString("en-US",{weekday:"short"}).toUpperCase()}`);y+=22*scale;rule();y+=22*scale;
- if(state.calendar){
-  centered(d.toLocaleDateString("en-US",{month:"long"}).toUpperCase()+"  "+d.getFullYear(),9,500);y+=18*scale;
-  const first=new Date(d.getFullYear(),d.getMonth(),1).getDay(),last=new Date(d.getFullYear(),d.getMonth()+1,0).getDate();
-  c.font=font(8);c.fillStyle="#777164";c.textAlign="center";["S","M","T","W","T","F","S"].forEach((v,i)=>c.fillText(v,x+(i+.5)*ww/7,y));y+=14*scale;
-  for(let n=1;n<=last;n++){const cell=first+n-1;c.font=font(8,n===d.getDate()?600:400);c.fillStyle="#292820";c.fillText(String(n),x+((cell%7)+.5)*ww/7,y+Math.floor(cell/7)*14*scale)}
-  y+=Math.ceil((first+last)/7)*14*scale+10*scale;rule();y+=22*scale;
- }
- c.font=font(9,500);c.fillStyle="#292820";c.textAlign="left";c.fillText("TODAY'S TASKS",x,y);c.textAlign="right";c.fillStyle="#777164";c.font=font(8);c.fillText("MARK",x+ww,y);y+=17*scale;
- a.forEach((item,i)=>{
-  const lines=linesFor(item.text);if(item.time){c.font=font(8);c.fillStyle="#777164";c.textAlign="left";c.fillText(item.time,x,y);y+=11*scale}
-  c.font=font(9);c.fillStyle=item.done?"#777164":"#292820";c.textAlign="left";
-  lines.forEach((ln,j)=>{c.fillText(ln,x,y+j*13*scale);if(item.done){const tw=c.measureText(ln).width;c.beginPath();c.moveTo(x,y+j*13*scale-3*scale);c.lineTo(x+tw,y+j*13*scale-3*scale);c.strokeStyle="#777164";c.stroke()}});
-  c.textAlign="right";c.fillStyle="#292820";c.font=font(9);c.fillText(item.mode==="number"?pad(i+1):(item.done?"☑":"□"),x+ww,y);
-  y+=Math.max(1,lines.length)*13*scale+10*scale;
- });
- y+=7*scale;rule();y+=22*scale;pair("TOTAL TASKS",pad(a.length));y+=18*scale;pair("COMPLETED",pad(a.filter(v=>v.done).length));y+=22*scale;rule("=");y+=27*scale;centered(state.bottom.toUpperCase(),10,500);y+=22*scale;centered("* * * * * * * *",9);y+=19*scale;centered("— END OF RECEIPT —",8,400,"#777164");
- return canvas;
-}
-function download(canvas,name){canvas.toBlob(blob=>{const url=URL.createObjectURL(blob),a=document.createElement("a");a.href=url;a.download=name;a.click();setTimeout(()=>URL.revokeObjectURL(url),1500)},"image/png")}
-$("thermal").addEventListener("click",()=>{download(buildCanvas(384,false),`daily-register-${state.date}-58mm.png`);$("status").textContent="58mm 감열지용 PNG를 저장했습니다. 출력 폭은 프린터 사양에 맞춰 확인해 주세요."});
-$("wallpaper").addEventListener("click",()=>{download(buildCanvas(1080,true),`daily-register-${state.date}-wallpaper.png`);$("status").textContent="1080 × 1920 배경화면 PNG를 저장했습니다."});
-try{const saved=JSON.parse(localStorage.getItem(KEY)||"null");if(saved)Object.assign(state,saved)}catch(e){}
-render();
-})();
+  function renderCalendar() {
+    const first = new Date(viewYear, viewMonth, 1);
+    const lastDay = new Date(viewYear, viewMonth+1, 0).getDate();
+    const offset = first.getDay();
+    const monthName = first.toLocaleString("en-US", {month:"long"}).toUpperCase();
+    $("previewMonth").textContent = monthName;
+    $("previewYear").textContent = viewYear;
+    const grid = $("calendarGrid");
+    grid.innerHTML = "";
+    ["S","M","T","W","T","F","S"].forEach(day => {
+      const el = document.createElement("div");
+      el.className = "calendar-cell weekday-head";
+      el.textContent = day;
+      grid.appendChild(el);
+    });
+    for (let i=0; i<offset; i++) {
+      const blank = document.createElement("div");
+      blank.className = "calendar-cell";
+      blank.textContent = "";
+      grid.appendChild(blank);
+    }
+    for (let day=1; day<=lastDay; day++) {
+      const el = document.createElement("div");
+      const key = `${viewYear}-${pad(viewMonth+1)}-${pad(day)}`;
+      el.className = "calendar-cell";
+      if (key === state.selectedDate) el.classList.add("selected");
+      if (key === dateKey(today)) el.classList.add("today");
+      el.textContent = day;
+      el.setAttribute("role","button");
+      el.setAttribute("tabindex","0");
+      el.setAttribute("aria-label", `${viewYear}년 ${viewMonth+1}월 ${day}일 선택`);
+      const select = () => { state.selectedDate = key; render(); };
+      el.addEventListener("click", select);
+      el.addEventListener("keydown", e => { if(e.key==="Enter" || e.key===" ") { e.preventDefault(); select(); }});
+      grid.appendChild(el);
+    }
+  }
+
+  function renderTasks() {
+    const list = tasks();
+    $("taskCount").textContent = `${pad(list.length)} ITEMS`;
+    const editor = $("taskEditorList");
+    editor.innerHTML = "";
+    list.forEach((task,index) => {
+      const li = document.createElement("li");
+      li.className = `task-editor-item${task.done ? " done" : ""}`;
+      const check = document.createElement("input");
+      check.type = "checkbox"; check.checked = !!task.done;
+      check.setAttribute("aria-label","완료 여부");
+      check.addEventListener("change", () => {
+        const next = tasks().slice(); next[index].done = check.checked; setTasks(next);
+      });
+      const name = document.createElement("span");
+      name.className = "task-name"; name.textContent = task.text;
+      const mode = document.createElement("span");
+      mode.className = "mode-tag"; mode.textContent = task.mode === "number" ? "NUMBER" : "CHECK";
+      const del = document.createElement("button");
+      del.className = "delete-task"; del.type = "button"; del.textContent = "×"; del.setAttribute("aria-label","할 일 삭제");
+      del.addEventListener("click", () => setTasks(tasks().filter((_,i)=>i!==index)));
+      li.append(check,name,mode,del);
+      editor.appendChild(li);
+    });
+    const preview = $("previewTasks");
+    preview.innerHTML = "";
+    if (!list.length) {
+      const empty = document.createElement("div");
+      empty.className = "empty-tasks"; empty.textContent = "— NOTHING ON THE LIST —";
+      preview.appendChild(empty);
+    } else {
+      list.forEach((task,index) => {
+        const row = document.createElement("div");
+        row.className = `preview-task${task.done ? " completed" : ""}`;
+        const marker = document.createElement("span");
+        marker.className = "preview-task-marker";
+        marker.textContent = task.mode === "number" ? `${pad(index+1)}.` : "□";
+        const text = document.createElement("span");
+        text.className = "preview-task-text"; text.textContent = task.text;
+        row.append(marker,text); preview.appendChild(row);
+      });
+    }
+    const done = list.filter(t=>t.done).length;
+    $("previewTotal").textContent = pad(list.length);
+    $("previewDone").textContent = pad(done);
+  }
+
+  function render() {
+    const date = selectedDateObj();
+    $("previewWeekday").textContent = date.toLocaleDateString("en-US",{weekday:"long"}).toUpperCase();
+    $("previewDate").textContent = `${date.getFullYear()}.${pad(date.getMonth()+1)}.${pad(date.getDate())}`;
+    $("previewTop").textContent = state.topPhrase || " ";
+    $("previewBottom").textContent = state.bottomPhrase || " ";
+    viewYear = date.getFullYear(); viewMonth = date.getMonth();
+    renderCalendar(); renderTasks();
+  }
+
+  $("taskForm").addEventListener("submit", e => {
+    e.preventDefault();
+    const text = $("taskInput").value.trim();
+    if (!text) return;
+    const next = tasks().slice();
+    next.push({text, mode:$("taskStyle").value, done:false});
+    $("taskInput").value = "";
+    setTasks(next);
+    $("taskInput").focus();
+  });
+  $("topPhrase").addEventListener("input", e => { state.topPhrase=e.target.value; persist(); render(); });
+  $("bottomPhrase").addEventListener("input", e => { state.bottomPhrase=e.target.value; persist(); render(); });
+  $("prevMonth").addEventListener("click", () => {
+    const d=selectedDateObj(); const target=new Date(d.getFullYear(),d.getMonth()-1,1);
+    state.selectedDate=dateKey(new Date(target.getFullYear(),target.getMonth(),Math.min(d.getDate(),new Date(target.getFullYear(),target.getMonth()+1,0).getDate()))); render();
+  });
+  $("nextMonth").addEventListener("click", () => {
+    const d=selectedDateObj(); const target=new Date(d.getFullYear(),d.getMonth()+1,1);
+    state.selectedDate=dateKey(new Date(target.getFullYear(),target.getMonth(),Math.min(d.getDate(),new Date(target.getFullYear(),target.getMonth()+1,0).getDate()))); render();
+  });
+  $("resetDay").addEventListener("click", () => {
+    if (!tasks().length || confirm("선택한 날짜의 할 일을 모두 삭제할까요?")) setTasks([]);
+  });
+
+  function canvasReceipt(width, scale, wallpaper) {
+    const list = tasks();
+    const d = selectedDateObj();
+    const padX = Math.round(width * 0.085);
+    const contentW = width - padX*2;
+    const lineH = Math.round(18*scale);
+    const taskLineHeight = Math.round(19*scale);
+    const taskGap = Math.round(8*scale);
+    const headerH = wallpaper ? 210*scale : 0;
+    const calendarRows = Math.ceil((new Date(d.getFullYear(),d.getMonth(),1).getDay()+new Date(d.getFullYear(),d.getMonth()+1,0).getDate())/7);
+    const taskHeight = Math.max(1,list.length) * (taskLineHeight+taskGap);
+    const receiptH = Math.round(450*scale + calendarRows*25*scale + taskHeight);
+    const height = wallpaper ? Math.max(1920, receiptH + 280*scale) : receiptH;
+    const canvas = document.createElement("canvas");
+    canvas.width = width; canvas.height = height;
+    const ctx = canvas.getContext("2d");
+    ctx.fillStyle = wallpaper ? "#eee9dd" : "#ffffff";
+    ctx.fillRect(0,0,width,height);
+    const receiptTop = wallpaper ? Math.max(90*scale, (height-receiptH)/2) : 0;
+    const receiptWidth = wallpaper ? Math.min(width-100*scale, width*0.82) : width;
+    const left = (width-receiptWidth)/2;
+    ctx.fillStyle = wallpaper ? "#f8f5ec" : "#ffffff";
+    ctx.fillRect(left,receiptTop,receiptWidth,receiptH);
+    const x = left + padX;
+    const w = receiptWidth-padX*2;
+    let y = receiptTop + 39*scale;
+    const font = (size,weight=400) => `${weight} ${Math.round(size*scale)}px "Courier New", monospace`;
+    function centered(text, yy, size=12, weight=400, color="#24231f") {
+      ctx.fillStyle=color; ctx.font=font(size,weight); ctx.textAlign="center"; ctx.fillText(text,width/2,yy);
+    }
+    function rule(yy) {
+      ctx.fillStyle="#565248"; ctx.font=font(9); ctx.textAlign="center";
+      ctx.fillText("- ".repeat(Math.floor(w/(7*scale))),width/2,yy);
+    }
+    centered(`* * *  ${(state.topPhrase||"").toUpperCase()}  * * *`,y,13,600); y+=34*scale;
+    centered(d.toLocaleDateString("en-US",{weekday:"long"}).toUpperCase(),y,12,500); y+=22*scale;
+    centered(`${d.getFullYear()}.${pad(d.getMonth()+1)}.${pad(d.getDate())}`,y,12); y+=29*scale;
+    rule(y); y+=30*scale;
+    centered(d.toLocaleDateString("en-US",{month:"long"}).toUpperCase(),y,14,600); y+=19*scale;
+    centered(String(d.getFullYear()),y,11); y+=28*scale;
+    const days=["S","M","T","W","T","F","S"];
+    ctx.font=font(10); ctx.textAlign="center"; ctx.fillStyle="#777164";
+    days.forEach((v,i)=>ctx.fillText(v,x+(i+.5)*w/7,y));
+    y+=22*scale;
+    const firstDay=new Date(d.getFullYear(),d.getMonth(),1).getDay();
+    const last=new Date(d.getFullYear(),d.getMonth()+1,0).getDate();
+    for(let day=1;day<=last;day++){
+      const cell=firstDay+day-1, col=cell%7, row=Math.floor(cell/7);
+      const yy=y+row*25*scale;
+      ctx.font=font(11, day===d.getDate()?600:400); ctx.fillStyle="#24231f";
+      ctx.textAlign="center"; ctx.fillText(String(day),x+(col+.5)*w/7,yy);
+      if(day===d.getDate()){ ctx.beginPath(); ctx.moveTo(x+col*w/7+w/14-5*scale,yy+4*scale); ctx.lineTo(x+col*w/7+w/14+5*scale,yy+4*scale); ctx.strokeStyle="#24231f"; ctx.lineWidth=scale; ctx.stroke(); }
+    }
+    y+=calendarRows*25*scale+20*scale;
+    rule(y); y+=29*scale;
+    centered("TODAY'S TASKS",y,12,600); y+=25*scale;
+    ctx.textAlign="left"; ctx.fillStyle="#24231f"; ctx.font=font(11);
+    if(!list.length){ centered("— NOTHING ON THE LIST —",y,10,400,"#777164"); y+=taskLineHeight; }
+    list.forEach((task,index)=>{
+      const marker=task.mode==="number"?`${pad(index+1)}.`:"□";
+      const maxChars=Math.max(8,Math.floor(w/(7*scale))-4);
+      const words=task.text.split(/\s+/); let lines=[], current="";
+      words.forEach(word=>{ const candidate=current?current+" "+word:word; if(candidate.length>maxChars && current){lines.push(current);current=word;}else current=candidate;});
+      if(current) lines.push(current);
+      lines.forEach((line,i)=>{
+        ctx.fillStyle=task.done?"#777164":"#24231f";
+        ctx.font=font(11); ctx.textAlign="left";
+        ctx.fillText(i===0?`${marker}  ${line}`:`    ${line}`,x,y);
+        if(task.done){const tw=ctx.measureText(i===0?`${marker}  ${line}`:`    ${line}`).width;ctx.beginPath();ctx.moveTo(x,y-3*scale);ctx.lineTo(x+tw,y-3*scale);ctx.strokeStyle="#777164";ctx.lineWidth=scale;ctx.stroke();}
+        y+=taskLineHeight;
+      });
+      y+=taskGap;
+    });
+    y+=5*scale; rule(y); y+=29*scale;
+    centered("DAILY SUMMARY",y,11,600); y+=23*scale;
+    ctx.font=font(10); ctx.textAlign="left"; ctx.fillStyle="#24231f";
+    ctx.fillText("TOTAL TASKS",x,y); ctx.textAlign="right"; ctx.fillText(pad(list.length),x+w,y);
+    y+=19*scale; ctx.textAlign="left"; ctx.fillText("COMPLETED",x,y); ctx.textAlign="right"; ctx.fillText(pad(list.filter(t=>t.done).length),x+w,y);
+    y+=28*scale; rule(y); y+=32*scale;
+    centered((state.bottomPhrase||"").toUpperCase(),y,11,600); y+=25*scale;
+    centered("* * * * * * * * *",y,10); y+=23*scale;
+    centered("— END OF PAPER —",y,8,400,"#777164");
+    if(!wallpaper) return canvas;
+    // Trim wallpaper receipt to fit its designed centered block while preserving generous margins.
+    return canvas;
+  }
+  function downloadCanvas(canvas, filename) {
+    canvas.toBlob(blob=>{
+      const url=URL.createObjectURL(blob); const a=document.createElement("a");
+      a.href=url; a.download=filename; document.body.appendChild(a); a.click(); a.remove();
+      setTimeout(()=>URL.revokeObjectURL(url),1500);
+    },"image/png");
+  }
+  $("saveThermal").addEventListener("click",()=>{
+    const canvas=canvasReceipt(384,1,false);
+    downloadCanvas(canvas,`daily-paper-${state.selectedDate}-58mm.png`);
+    $("exportNote").textContent="58mm 감열지용 PNG를 저장했습니다. (384px 폭 기준)";
+  });
+  $("saveWallpaper").addEventListener("click",()=>{
+    const canvas=canvasReceipt(1080,2,true);
+    downloadCanvas(canvas,`daily-paper-${state.selectedDate}-wallpaper.png`);
+    $("exportNote").textContent="1080 × 1920 세로형 배경화면 PNG를 저장했습니다.";
+  });
+
+  load();
+  render();
+})(); 
