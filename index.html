@@ -1,0 +1,102 @@
+<!doctype html>
+<html lang="ko">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <meta name="theme-color" content="#e9e4d8">
+  <title>Daily Paper — Your daily receipt</title>
+  <link rel="stylesheet" href="style.css">
+</head>
+<body>
+  <main class="app-shell">
+    <header class="toolbar">
+      <div class="brand"><span class="brand-mark">✳</span><span>DAILY PAPER</span></div>
+      <span class="toolbar-note">A LITTLE RECORD OF TODAY</span>
+    </header>
+
+    <section class="workspace">
+      <aside class="editor-panel">
+        <p class="eyebrow">PAPER SETTINGS</p>
+        <label class="field-label" for="topPhrase">상단 문구</label>
+        <input id="topPhrase" maxlength="32" value="DAILY DIARY">
+        <label class="field-label" for="bottomPhrase">하단 문구</label>
+        <input id="bottomPhrase" maxlength="40" value="MAKE TODAY COUNT">
+
+        <div class="section-heading">
+          <div><p class="eyebrow">YOUR TASKS</p><h1>오늘의 할 일</h1></div>
+          <span class="task-count" id="taskCount">00 ITEMS</span>
+        </div>
+        <form id="taskForm" class="task-form">
+          <input id="taskInput" type="text" maxlength="70" placeholder="할 일을 입력하세요" autocomplete="off" required>
+          <select id="taskStyle" aria-label="할 일 표시 방식">
+            <option value="check">□ 체크</option>
+            <option value="number">01 숫자</option>
+          </select>
+          <button type="submit" class="add-button" aria-label="할 일 추가">+</button>
+        </form>
+        <p class="helper">각 할 일마다 체크형 또는 숫자형을 선택할 수 있어요.</p>
+        <ul id="taskEditorList" class="task-editor-list"></ul>
+
+        <div class="editor-footer">
+          <p class="save-state"><span class="save-dot"></span> 이 기기에 자동 저장됩니다.</p>
+          <button id="resetDay" class="text-button" type="button">선택한 날짜의 할 일 비우기</button>
+        </div>
+      </aside>
+
+      <section class="preview-area">
+        <div class="preview-topline">
+          <div><p class="eyebrow">LIVE PREVIEW</p><span class="preview-caption">영수증 미리보기</span></div>
+          <div class="month-controls">
+            <button id="prevMonth" type="button" aria-label="이전 달">‹</button>
+            <button id="nextMonth" type="button" aria-label="다음 달">›</button>
+          </div>
+        </div>
+
+        <article class="receipt" id="receipt">
+          <div class="receipt-inner">
+            <div class="receipt-brand"><span class="spark">* * *</span><span id="previewTop">DAILY DIARY</span><span class="spark">* * *</span></div>
+            <div class="date-block">
+              <div class="weekday" id="previewWeekday">MONDAY</div>
+              <div class="date-number" id="previewDate">2026.12.01</div>
+            </div>
+            <div class="rule">--------------------------------</div>
+            <section class="calendar-block">
+              <div class="month-title" id="previewMonth">DECEMBER</div>
+              <div class="year-title" id="previewYear">2026</div>
+              <div class="calendar-grid" id="calendarGrid"></div>
+            </section>
+            <div class="rule">--------------------------------</div>
+            <section class="receipt-tasks">
+              <div class="receipt-section-title">TODAY'S TASKS</div>
+              <div id="previewTasks" class="preview-tasks"></div>
+            </section>
+            <div class="rule">--------------------------------</div>
+            <section class="summary">
+              <div class="summary-title">DAILY SUMMARY</div>
+              <div class="summary-row"><span>TOTAL TASKS</span><span id="previewTotal">00</span></div>
+              <div class="summary-row"><span>COMPLETED</span><span id="previewDone">00</span></div>
+            </section>
+            <div class="rule">--------------------------------</div>
+            <div class="receipt-bottom">
+              <div id="previewBottom">MAKE TODAY COUNT</div>
+              <div class="bottom-stars">* * * * * * * * *</div>
+              <div class="end-paper">— END OF PAPER —</div>
+            </div>
+          </div>
+        </article>
+
+        <div class="export-panel">
+          <div class="export-copy"><strong>저장하기</strong><span>용도에 맞는 PNG 이미지를 만듭니다.</span></div>
+          <div class="export-buttons">
+            <button id="saveWallpaper" class="export-button secondary" type="button"><span>▣</span> 배경화면 PNG</button>
+            <button id="saveThermal" class="export-button primary" type="button"><span>▤</span> 58mm 출력 PNG</button>
+          </div>
+          <p class="export-note" id="exportNote" aria-live="polite">출력용 이미지는 58mm 감열지 폭(384px 기준)으로 저장됩니다.</p>
+        </div>
+      </section>
+    </section>
+    <footer class="site-footer"><span>DAILY PAPER</span><span>KEEP THE LITTLE THINGS.</span></footer>
+  </main>
+  <script src="script.js"></script>
+</body>
+</html>
